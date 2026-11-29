@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use ksni::blocking::{Handle, TrayMethods};
-use ksni::menu::{CheckmarkItem, RadioGroup, RadioItem, StandardItem};
+use ksni::menu::{CheckmarkItem, RadioGroup, RadioItem, StandardItem, SubMenu};
 use ksni::{Icon, MenuItem, ToolTip};
 
 use crate::device::Dongle;
@@ -101,6 +101,7 @@ enum Cmd {
     Connect(BdAddr, String),
     Disconnect,
     Pair,
+    ForgetAll,
     Refresh,
 }
 
@@ -287,6 +288,31 @@ impl ksni::Tray for Tray {
             );
         }
 
+        // The dongle has no command to forget a single headset, only all of them, so
+        // ask for a second click in a submenu before erasing.
+        let used = s.paired.iter().filter(|p| !p.is_empty()).count();
+        if used > 0 {
+            let what = if used == 1 { "the paired headset".to_string() } else { format!("all {used} paired headsets") };
+            items.push(
+                SubMenu {
+                    label: "Forget all headsets".into(),
+                    icon_name: "edit-delete".into(),
+                    enabled: idle,
+                    submenu: vec![
+                        StandardItem {
+                            label: format!("Erase {what} (the dongle restarts)"),
+                            icon_name: "edit-delete".into(),
+                            activate: Box::new(|t: &mut Self| t.send(Cmd::ForgetAll)),
+                            ..Default::default()
+                        }
+                        .into(),
+                    ],
+                    ..Default::default()
+                }
+                .into(),
+            );
+        }
+
         items.push(MenuItem::Separator);
         items.push(quit());
         items
@@ -441,7 +467,7 @@ fn session(d: &Dongle, handle: &Handle<Tray>, rx: &Receiver<Cmd>) -> Result<()> 
 
     loop {
         while let Ok(cmd) = rx.try_recv() {
-            let restarting = matches!(cmd, Cmd::SetHfp(_));
+            let restarting = matches!(cmd, Cmd::SetHfp(_) | Cmd::ForgetAll);
             st.error = None;
             match apply(d, &mut st, cmd) {
                 Ok(Some(busy)) => {
@@ -520,6 +546,10 @@ fn apply(d: &Dongle, st: &mut State, cmd: Cmd) -> Result<Option<String>> {
             }
         }
         Cmd::Disconnect => d.disconnect()?,
+        Cmd::ForgetAll => {
+            d.forget_all()?;
+            return Ok(Some("Erasing pairings, restarting the dongle…".into()));
+        }
         Cmd::Pair => {
             d.disconnect()?;
             st.pairing = true;

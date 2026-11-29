@@ -137,7 +137,7 @@ On the BT-W5, blinking white means the dongle is searching for its paired headse
 
 `bt-w tray` puts a headphones icon in the system tray. Its colour follows the dongle's LED: cyan for low latency, purple for high quality, yellow for aptX Lossless, red in call mode, blue while pairing, grey with no headset connected. On any other link the icon is off-white, whatever the LED shows.
 
-Click the icon for a menu with the aptX mode, the HFP switches, your paired headsets, "Pair new headset…" and Disconnect. Click a paired headset to switch to it. On a BT-W6 the menu also has LE Audio, GMAP and broadcast switches.
+Click the icon for a menu with the aptX mode, the HFP switches, your paired headsets, "Pair new headset…", Disconnect and "Forget all headsets". "Forget all headsets" opens a submenu and erases nothing until you click the item in it. Click a paired headset to switch to it. On a BT-W6 the menu also has LE Audio, GMAP and broadcast switches.
 
 The icon updates as soon as the dongle reports a change, including presses of its own button and headsets turning off. It needs a panel that supports StatusNotifierItem, which covers KDE Plasma and most others. GNOME needs the AppIndicator extension.
 
@@ -179,6 +179,7 @@ The firmware reuses its transmit buffer, so bytes after `len` can be left over f
 | `6b 02 04 01` | ack, then `6b 0d 05 <addr> <n> <name> <rssi i16>` per device found | disconnect and scan |
 | `6b 08 04 02 <addr>` | ack, then connection events | connect |
 | `6b 02 07 ff` | ack | forget all pairings |
+| `6b 02 07 <x>` | `6b 09 07 00 <x>` | does nothing for a slot number or a headset address, even after a restart |
 
 Acks look like `02 0a <cmd> <status> <echo>`. Status `00` means success and `80` or `81` means rejected.
 
